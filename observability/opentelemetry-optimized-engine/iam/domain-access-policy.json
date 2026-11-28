@@ -6,7 +6,7 @@
       "Principal": {
         "AWS": "arn:aws:iam::{{ACCOUNT_ID}}:root"
       },
-      "Action": "es:*",
+      "Action": "es:ESHttp*",
       "Resource": "arn:aws:es:{{REGION}}:{{ACCOUNT_ID}}:domain/{{DOMAIN_NAME}}/*"
     }
   ]

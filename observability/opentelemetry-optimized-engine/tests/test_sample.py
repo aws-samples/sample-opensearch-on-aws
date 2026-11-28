@@ -227,6 +227,21 @@ def test_host_role_is_least_privilege():
     s3 = [s for s in pol["Statement"] if s["Action"] == "s3:GetObject"][0]
     assert s3["Resource"].endswith("/demo-overlay.tgz")
 
+def test_domain_access_policy_allows_only_http_requests_in_this_account():
+    pol = json.loads(read("iam/domain-access-policy.json"))
+    assert len(pol["Statement"]) == 1
+    s = pol["Statement"][0]
+    assert s["Action"] == "es:ESHttp*" and s["Principal"] == {"AWS": "arn:aws:iam::{{ACCOUNT_ID}}:root"}
+    assert s["Resource"] == "arn:aws:es:{{REGION}}:{{ACCOUNT_ID}}:domain/{{DOMAIN_NAME}}/*"
+
+def test_readme_step_4_is_safe_to_rerun():
+    r = read("README.md")
+    step4 = r[r.index("4. **Demo application.**"):r.index("5. **OpenSearch UI.**")]
+    assert "describe-security-groups" in step4 and "Name=tag:project,Values=$PROJECT_TAG" in step4
+    assert "already running: $RUNNING; not launching another" in step4 and "not launching\"" in step4
+    assert step4.index("if [ -n \"$RUNNING\" ]") < step4.index("aws ec2 run-instances") < step4.index("\n   fi")
+    assert "exists: security group $PIPELINE_NAME-host" in r[:r.index("1. **Domain.**")]
+
 def test_all_access_mapping_keeps_the_admin_in_both_lists():
     m = json.loads(read("iam/all-access-rolesmapping.json"))
     assert "{{ADMIN_ARN}}" in m["backend_roles"] and "{{ADMIN_ARN}}" in m["users"]

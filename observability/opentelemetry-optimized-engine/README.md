@@ -182,6 +182,8 @@ aws logs describe-log-groups --log-group-name-prefix /aws/vendedlogs/OpenSearchI
   | tr -d '\r' | grep -q . && echo "exists: log group /aws/vendedlogs/OpenSearchIngestion/$PIPELINE_NAME"
 aws opensearch list-applications --query "ApplicationSummaries[?name=='$DOMAIN_NAME-ui'].id" --output text \
   | tr -d '\r' | grep -q . && echo "exists: OpenSearch UI application $DOMAIN_NAME-ui"
+aws ec2 describe-security-groups --filters Name=group-name,Values=$PIPELINE_NAME-host --query 'SecurityGroups[].GroupId' \
+  --output text | tr -d '\r' | grep -q . && echo "exists: security group $PIPELINE_NAME-host"
 ```
 
 The sample needs its own, new OpenSearch UI application (`$DOMAIN_NAME-ui`). `scripts/setup_ui.py` adds admins to an
@@ -259,15 +261,26 @@ otherwise it stops without changing anything.
      Name=instance-type,Values=m6i.2xlarge,m6a.2xlarge,m7i.2xlarge,m7a.2xlarge --query 'InstanceTypeOfferings[].InstanceType' --output text | tr -d '\r')
    for t in m6i.2xlarge m6a.2xlarge m7i.2xlarge m7a.2xlarge; do echo "$OFFERED" | grep -qw "$t" && EC2_TYPE=$t && break; done
    echo "$EC2_TYPE in $SUBNET ($AZ)"
-   SG_ID=$(aws ec2 create-security-group --group-name $PIPELINE_NAME-host --description "demo host, no inbound" --vpc-id $VPC \
+   # Safe to re-run: reuse this deployment's security group (tagged project=$PROJECT_TAG) if it exists, and launch
+   # only when no instance of this deployment is pending or running and the security group is known. Without the
+   # checks, a re-run fails to create the group, SG_ID is empty, and run-instances falls back to the VPC's default group.
+   SG_ID=$(aws ec2 describe-security-groups --filters Name=vpc-id,Values=$VPC Name=group-name,Values=$PIPELINE_NAME-host \
+     Name=tag:project,Values=$PROJECT_TAG --query 'SecurityGroups[0].GroupId' --output text | tr -d '\r')
+   [ "$SG_ID" = "None" ] && SG_ID=$(aws ec2 create-security-group --group-name $PIPELINE_NAME-host --description "demo host, no inbound" --vpc-id $VPC \
      --tag-specifications "ResourceType=security-group,Tags=[{$TAG}]" --query GroupId --output text | tr -d '\r')
+   RUNNING=$(aws ec2 describe-instances --filters Name=tag:project,Values=$PROJECT_TAG Name=tag:Name,Values=$PIPELINE_NAME \
+     Name=instance-state-name,Values=pending,running --query 'Reservations[].Instances[].InstanceId' --output text | tr -d '\r')
    AMI=$(aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 --query Parameter.Value --output text | tr -d '\r')
+   if [ -n "$RUNNING" ]; then echo "already running: $RUNNING; not launching another"
+   elif [ -z "$SG_ID" ] || [ "$SG_ID" = "None" ]; then echo "no security group $PIPELINE_NAME-host for this deployment; not launching"
+   else
    aws ec2 run-instances --instance-type $EC2_TYPE --count 1 --subnet-id $SUBNET --associate-public-ip-address --security-group-ids $SG_ID \
      --image-id $AMI \
      --iam-instance-profile Name=$HOST_ROLE --user-data file://rendered/demo/user-data.sh \
      --block-device-mappings 'DeviceName=/dev/xvda,Ebs={VolumeSize=60,VolumeType=gp3,Encrypted=true}' \
      --metadata-options HttpTokens=required,HttpPutResponseHopLimit=2 \
      --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$PIPELINE_NAME},{$TAG}]" "ResourceType=volume,Tags=[{$TAG}]"
+   fi
    ```
    If `run-instances` returns `InsufficientInstanceCapacity`, use the next type in the list, or another default subnet
    (`Subnets[1]` in the `describe-subnets` query). Progress is written to
