@@ -351,6 +351,19 @@ def test_helper_scripts_are_executable_in_git():
     for s in ("install-templates.sh", "check-ingestion.sh", "cleanup.sh"):
         assert f"scripts/{s}" in read("README.md")
 
+def test_performance_queries_file_lists_the_23_queries_with_placeholders():
+    lines = read("queries/performance-queries.ppl").splitlines()
+    ids = [l.split(".")[0][3:] for l in lines if re.match(r"-- [QLTA]\d\. ", l)]
+    assert len(ids) == 23 and len(set(ids)) == 23
+    body = [l for l in lines if not l.startswith("--")]
+    assert sum(1 for l in body if l.startswith("source=")) == 23
+    assert not any(re.search(r"\d{4}-\d{2}-\d{2}", l) for l in body), "query lines use <start>/<end>, not fixed dates"
+    assert all(re.match(r"source=(otel-v2-apm-span|logs-otel-v1)-\*$", l) for l in body if l.startswith("source="))
+
+def test_readme_does_not_say_search_is_unavailable():
+    r = read("README.md")
+    assert "`_count` and `_search` are not available" not in r and "`_search` accepts query DSL" in r
+
 def test_python_prerequisite_matches_boto3():
     r = read("README.md")
     assert "Python 3.10 or later" in r and "Python 3.9" not in r

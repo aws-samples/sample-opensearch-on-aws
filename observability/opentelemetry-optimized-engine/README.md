@@ -24,7 +24,7 @@ pipeline/    OpenSearch Ingestion pipeline; pipeline-storage-comparison.yaml add
 iam/         pipeline role, EC2 host role, domain access policy, fine-grained access control role mapping
 collector/   the OpenTelemetry Demo Collector override (SigV4 to the pipeline)
 demo/        OpenTelemetry Demo overlay: LiteLLM proxy to Amazon Bedrock, weighted model split, EC2 user data
-queries/     example PPL queries
+queries/     example PPL queries (blog-queries.ppl) and the 23 queries of the query-speed comparison (performance-queries.ppl)
 scripts/     render.py (fill placeholders), install-templates.sh, check-ingestion.sh, setup_ui.py, cleanup.sh
 tests/       offline tests (python -m pytest)
 ```
@@ -324,7 +324,10 @@ otherwise it stops without changing anything.
 - **The exporter URL must include the pipeline-name segment** declared in the pipeline's `*_path`, or the Collector
   gets 404 and drops the batch.
 - **Put a CloudWatch alarm on the pipeline's `documentErrors` metric** on day one. A rejected document is silent otherwise.
-- **`_count` and `_search` are not available** on an Optimized domain. Use `_cat/indices` or PPL `stats count()`.
+- **`_count` is not available** on an Optimized domain; use `_cat/indices` or PPL `stats count()`. On OpenSearch 3.9,
+  `_search` accepts query DSL, with the limits on the
+  [supported query languages](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/optimized-log-analytics-queries.html#optimized-log-analytics-dsl)
+  page; on the span and log indices here, which have nested and multi-value fields, use PPL or SQL for full-text search.
 - **Re-running the demo by hand over SSM** needs a detached unit (`systemd-run --unit=otel-demo-start make start-agentic ...`);
   SSM ends the process group when the command returns and the image pull stops with it.
 
@@ -334,7 +337,8 @@ otherwise it stops without changing anything.
 mapping. Install it from `templates/general-purpose/`, which is `templates/` without `multi_value` (an Optimized-engine
 parameter that General Purpose rejects; General Purpose accepts lists in any field):
 `scripts/install-templates.sh rendered/templates/general-purpose $GP_DOMAIN_ENDPOINT $REGION`.
-After a day, force-merge both and compare `pri.store.size` from `_cat/indices`. Count spans on the
+After a day, force-merge both and compare `pri.store.size` from `_cat/indices`. For query speed,
+`queries/performance-queries.ppl` has the 23 PPL queries of the comparison, with the method in its header. Count spans on the
 Optimized domain: on General Purpose, nested span events count as extra Lucene documents.
 
 ## Tests
