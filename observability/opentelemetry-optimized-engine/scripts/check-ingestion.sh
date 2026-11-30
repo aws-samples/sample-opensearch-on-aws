@@ -1,6 +1,5 @@
 #!/bin/bash
 # Three numbers that must agree: index doc counts, the pipeline's documentsSuccess metric (CloudWatch lags the index by a few minutes), and an empty dead-letter bucket.
-# _count is not available on an Optimized domain; _cat/indices and PPL `stats count()` are.
 set -euo pipefail
 HOST=${1:?domain endpoint}; REGION=${2:?region}; PIPELINE=${3:?pipeline name}; DLQ=${4:?dlq bucket}
 # Python for the time window: the relative-time option of GNU date does not exist on macOS. python3 on Linux and macOS; python on Windows,

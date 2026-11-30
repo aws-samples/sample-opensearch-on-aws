@@ -324,10 +324,6 @@ otherwise it stops without changing anything.
 - **The exporter URL must include the pipeline-name segment** declared in the pipeline's `*_path`, or the Collector
   gets 404 and drops the batch.
 - **Put a CloudWatch alarm on the pipeline's `documentErrors` metric** on day one. A rejected document is silent otherwise.
-- **`_count` is not available** on an Optimized domain; use `_cat/indices` or PPL `stats count()`. On OpenSearch 3.9,
-  `_search` accepts query DSL, with the limits on the
-  [supported query languages](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/optimized-log-analytics-queries.html#optimized-log-analytics-dsl)
-  page; on the span and log indices here, which have nested and multi-value fields, use PPL or SQL for full-text search.
 - **Re-running the demo by hand over SSM** needs a detached unit (`systemd-run --unit=otel-demo-start make start-agentic ...`);
   SSM ends the process group when the command returns and the image pull stops with it.
 

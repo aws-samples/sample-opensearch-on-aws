@@ -360,9 +360,12 @@ def test_performance_queries_file_lists_the_23_queries_with_placeholders():
     assert not any(re.search(r"\d{4}-\d{2}-\d{2}", l) for l in body), "query lines use <start>/<end>, not fixed dates"
     assert all(re.match(r"source=(otel-v2-apm-span|logs-otel-v1)-\*$", l) for l in body if l.startswith("source="))
 
-def test_readme_does_not_say_search_is_unavailable():
-    r = read("README.md")
-    assert "`_count` and `_search` are not available" not in r and "`_search` accepts query DSL" in r
+def test_readme_and_scripts_make_no_claim_about_count_or_search_support():
+    # _count/_search support differs between 3.7 and 3.9 and the docs and the service disagree on _count; say nothing
+    for f in ("README.md", "scripts/check-ingestion.sh"):
+        t = read(f)
+        assert "not available" not in t or "_count" not in t, f
+        assert "_search` accepts query DSL" not in t, f
 
 def test_python_prerequisite_matches_boto3():
     r = read("README.md")
