@@ -73,8 +73,6 @@ lambda-layer/
 
 # OS files
 **/.DS_Store
-.DS_Store
-.DS_Store?
 Thumbs.db
 
 # Node (if using CDK with TypeScript)
@@ -84,3 +82,7 @@ ingestion/scan-report.json
 OSPO_SUBMISSION_DRAFT.md
 ingestion/workloads/osi-demo-workload/*
 
+docs/**
+tmp/**
+internal-docs/**
+**/bin/**
