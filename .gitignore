@@ -85,4 +85,4 @@ ingestion/workloads/osi-demo-workload/*
 docs/**
 tmp/**
 internal-docs/**
-**/bin/**
+plugins/custom-plugins/phone-number-analyzer-plugin/bin/**
