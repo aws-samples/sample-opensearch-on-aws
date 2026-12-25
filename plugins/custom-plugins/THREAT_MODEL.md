@@ -70,7 +70,7 @@ Components:
 
 | ID | Threat | Component | Risk | Mitigation |
 |---|---|---|---|---|
-| D1 | A slow or memory-hungry plugin affects the whole node | Domain | MEDIUM | The queries build standard Lucene range and term queries. The caller controls the length of `required_amenities`, and each entry adds one term clause. `indices.query.bool.max_clause_count` (default 1024) caps the clauses in a query, so a longer list fails with `too_many_clauses` (HTTP 400) instead of running. Don't raise that setting to allow longer lists. The tokenizer reads one field value at a time with a precompiled pattern. Test on a staging domain and watch `JVMMemoryPressure` and `CPUUtilization` after each change. |
+| D1 | A slow or memory-hungry plugin affects the whole node | Domain | MEDIUM | The queries build standard Lucene range and term queries. The caller controls the length of `required_amenities`, and each entry adds one term clause. `indices.query.bool.max_clause_count` (default 1024) caps the clauses in a query, so a longer list fails with a `query_shard_exception` (HTTP 400) instead of running. Don't raise that setting to allow longer lists. The tokenizer reads one field value at a time with a precompiled pattern. Test on a staging domain and watch `JVMMemoryPressure` and `CPUUtilization` after each change. |
 | D2 | Removing the analysis plugin while an index uses it leaves the domain processing | Domain | LOW | The README's cleanup steps delete or reindex those indexes before `dissociate-package`. |
 
 ### 4.6 Elevation of privilege
