@@ -13,7 +13,7 @@ The phone plugin project also has an example tokenizer, token filter and multi-l
 
 - JDK 21 to 25. Both builds compile for Java 21. The Maven build also works on newer JDKs, but the phone plugin's Gradle 9.2 wrapper runs only on JDK 21 to 25.
 - Maven 3.9 or later for the search plugin
-- Docker, to run OpenSearch 3.9.0 locally (optional), and Python 3.9 or later with `requests` for `plugin-demo.py`
+- Docker, to run OpenSearch 3.9.0 locally (optional), and Python 3.10 or later for `plugin-demo.py`. The scripts install its pinned dependencies into a virtual environment.
 - AWS CLI v2 and an Amazon OpenSearch Service domain on OpenSearch 3.9, to deploy (optional)
 
 ## Build and test

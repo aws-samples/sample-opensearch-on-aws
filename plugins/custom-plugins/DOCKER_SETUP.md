@@ -164,12 +164,9 @@ docker compose logs opensearch | grep -i plugin
 
 This stack turns off the OpenSearch Security plugin (`DISABLE_SECURITY_PLUGIN=true`) and publishes its ports on `127.0.0.1` only. Use it only on your own machine, and don't change the ports to listen on other interfaces.
 
-To turn security on, edit `docker-compose.yml`:
+The stack is meant only for local use with security off. The compose healthcheck, `start-opensearch.sh`, `test-with-docker.sh` and Dashboards' `OPENSEARCH_HOSTS` all call OpenSearch over plain HTTP without credentials, so they stop working if you turn the Security plugin on.
 
-- Remove `DISABLE_SECURITY_PLUGIN` and `DISABLE_SECURITY_DASHBOARDS_PLUGIN`
-- Remove `DISABLE_INSTALL_DEMO_CONFIG` so the demo security configuration is installed
-- Set `OPENSEARCH_INITIAL_ADMIN_PASSWORD` to a strong password. It's required since OpenSearch 2.12, and `admin`/`admin` no longer works.
-- Call `https://localhost:9200` with user `admin` and that password
+To test the plugins with security on, install them into a cluster set up as described in [Installing OpenSearch with Docker](https://docs.opensearch.org/latest/install-and-configure/install-opensearch/docker/), or use an Amazon OpenSearch Service domain with fine-grained access control.
 
 ## Files
 
