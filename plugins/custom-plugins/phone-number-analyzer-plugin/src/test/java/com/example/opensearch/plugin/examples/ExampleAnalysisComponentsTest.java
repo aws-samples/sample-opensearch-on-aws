@@ -11,7 +11,7 @@ import java.io.StringReader;
 import java.util.Map;
 
 /**
- * Tests for the example components shown in Part 3.
+ * Tests for the example tokenizer, token filter and analyzer wrapper in the examples package.
  */
 public class ExampleAnalysisComponentsTest extends OpenSearchTokenStreamTestCase {
 

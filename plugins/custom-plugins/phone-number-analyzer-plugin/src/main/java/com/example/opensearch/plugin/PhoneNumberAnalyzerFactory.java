@@ -7,7 +7,6 @@ import org.opensearch.index.analysis.AbstractIndexAnalyzerProvider;
 
 /**
  * Provides {@link PhoneNumberAnalyzer} for analyzers declared with "type": "phone_analyzer".
- * Setting: generate_formats (default false).
  */
 public class PhoneNumberAnalyzerFactory extends AbstractIndexAnalyzerProvider<PhoneNumberAnalyzer> {
 
@@ -15,7 +14,7 @@ public class PhoneNumberAnalyzerFactory extends AbstractIndexAnalyzerProvider<Ph
 
     public PhoneNumberAnalyzerFactory(IndexSettings indexSettings, Environment env, String name, Settings settings) {
         super(indexSettings, name, settings);
-        this.analyzer = new PhoneNumberAnalyzer(settings.getAsBoolean("generate_formats", false));
+        this.analyzer = new PhoneNumberAnalyzer();
     }
 
     @Override

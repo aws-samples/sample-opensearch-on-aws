@@ -1,26 +1,19 @@
 #!/bin/bash
-# Builds the plugin, starts OpenSearch 3.9.0 with the plugin installed, and runs office_space_query against real data
-
+# Builds both plugins, starts the shared OpenSearch 3.9.0 stack from the parent folder,
+# and runs office_space_query against real data
 set -e
 
-echo "Building the plugin..."
-./compile.sh
+cd "$(dirname "$0")"
 
-echo "Starting OpenSearch 3.9.0 with the plugin installed..."
-docker compose down -v
-docker compose up -d --build opensearch
+# Builds both plugins, starts OpenSearch with them installed, and waits until it answers
+../start-opensearch.sh
 
-echo "Waiting for OpenSearch..."
-until curl -s "http://localhost:9200/_cluster/health" > /dev/null; do
-    sleep 5
-done
-
-echo "Installed plugins:"
-curl -s "http://localhost:9200/_cat/plugins?v"
+# Install the demo's dependencies into a virtual environment, not the system Python (PEP 668)
+if [ ! -d .venv ]; then
+    python3 -m venv .venv
+fi
+.venv/bin/python -m pip install --quiet -r requirements.txt
+.venv/bin/python plugin-demo.py
 
 echo ""
-python3 -m pip install --quiet -r requirements.txt
-python3 plugin-demo.py
-
-echo ""
-echo "To stop the environment, run: docker compose down -v"
+echo "To stop the environment, run: (cd .. && docker compose down -v)"

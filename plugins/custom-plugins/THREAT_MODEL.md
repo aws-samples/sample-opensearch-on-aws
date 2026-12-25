@@ -2,7 +2,7 @@
 
 ## 1. System overview
 
-This sample builds two OpenSearch plugins and shows how to run them locally and on Amazon OpenSearch Service. It doesn't create AWS resources with infrastructure code. The README and the blog series give AWS CLI commands that the operator runs.
+This sample builds two OpenSearch plugins and shows how to run them locally and on Amazon OpenSearch Service. It doesn't create AWS resources with infrastructure code. The READMEs give AWS CLI commands that the operator runs.
 
 Components:
 
@@ -38,7 +38,7 @@ Components:
 | ID | Threat | Component | Risk | Mitigation |
 |---|---|---|---|---|
 | S1 | Another user or host calls the local OpenSearch API, which has security turned off | Local Docker | MEDIUM | Ports are published on `127.0.0.1` only. The README says to use the setup on your own machine. |
-| S2 | Unauthorized caller uses the plugins on the domain | Domain | MEDIUM | The domain's fine-grained access control and access policy apply to custom queries and analyzers the same way as built-in ones. Part 4 shows how to check the caller's mapped roles. |
+| S2 | Unauthorized caller uses the plugins on the domain | Domain | MEDIUM | The domain's fine-grained access control and access policy apply to custom queries and analyzers the same way as built-in ones. To check which roles a caller is mapped to, call `GET _plugins/_security/api/account` as that caller. |
 
 ### 4.2 Tampering
 

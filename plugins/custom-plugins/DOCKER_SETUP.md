@@ -1,241 +1,179 @@
-# Docker Setup for OpenSearch with Custom Plugins
+# Run OpenSearch locally with the custom plugins
 
-This guide explains how to run OpenSearch 3.9 and OpenSearch Dashboards with the custom plugins from this repository.
+This folder has one Docker Compose stack: OpenSearch 3.9.0 with both plugins installed, and OpenSearch Dashboards 3.9.0. It's for trying the plugins on your own machine.
 
 ## Prerequisites
 
-- Docker and Docker Compose installed
-- JDK 21 or later, Maven 3.9+ (office plugin) and the bundled Gradle wrapper (phone plugin)
+- Docker with Docker Compose, and at least 2 GB of memory for Docker
+- JDK 21 to 25 and Maven 3.9 or later, to build the plugins (see the [README](README.md#requirements))
 
-## Quick Start
-
-### Option 1: Use the Startup Script (Recommended)
+## Start
 
 ```bash
 ./start-opensearch.sh
 ```
 
-This script will:
-1. Build both plugins (office-space-search-plugin and phone-number-analyzer-plugin)
-2. Stop any existing containers
-3. Build a custom OpenSearch Docker image with the plugins pre-installed
-4. Start OpenSearch and OpenSearch Dashboards
-5. Wait for services to be ready
-6. Display plugin installation status
+The script works from any folder. It:
 
-### Option 2: Manual Steps
+1. Builds both plugins with their `compile.sh` scripts, which also run the tests
+2. Stops the stack if it's running
+3. Builds the `custom-plugins-opensearch` image from `Dockerfile.opensearch`. The build fails if either plugin fails to install.
+4. Starts OpenSearch and OpenSearch Dashboards
+5. Waits up to 300 seconds for OpenSearch to answer, then lists the installed plugins. Set `OPENSEARCH_START_TIMEOUT` to wait longer.
+
+Then open:
+
+- OpenSearch: http://localhost:9200
+- OpenSearch Dashboards: http://localhost:5601
+
+To run the office space query demo against this stack, run `office-space-search-plugin/test-with-docker.sh`.
+
+### Manual steps
 
 ```bash
-# 1. Build the plugins
-cd office-space-search-plugin
-./compile.sh
-cd ..
-
-cd phone-number-analyzer-plugin
-./compile.sh
-cd ..
-
-# 2. Build custom OpenSearch image with plugins
+(cd office-space-search-plugin && ./compile.sh)
+(cd phone-number-analyzer-plugin && ./compile.sh)
 docker compose build
-
-# 3. Start Docker services
 docker compose up -d
-
-# 4. Wait for services to be ready
-sleep 15
-
-# 5. Check plugin installation
 curl "http://localhost:9200/_cat/plugins?v"
 ```
 
-## Accessing Services
+The plugin list includes:
 
-- **OpenSearch**: http://localhost:9200
-- **OpenSearch Dashboards**: http://localhost:5601
-
-## Verifying Plugin Installation
-
-```bash
-# Check installed plugins
-curl http://localhost:9200/_cat/plugins?v
-
-# Expected output should show:
-# - office-space-search-plugin
-# - phone-number-analyzer-plugin
+```
+opensearch-node1 office-space-search-plugin     1.0.0
+opensearch-node1 phone-number-analyzer-plugin   1.0.0
 ```
 
-## Testing the Plugins
+The cluster health is `yellow`, not `green`, because a single node can't hold replica shards. That's expected.
 
-### Test Office Space Search Plugin
+## Try the plugins
 
-```bash
-# Create an index
-curl -X PUT "http://localhost:9200/offices"
-
-# Index some sample data
-curl -X POST "http://localhost:9200/offices/_doc/1" -H 'Content-Type: application/json' -d'
-{
-  "name": "Downtown Office",
-  "min_size": 1000,
-  "max_size": 2500
-}'
-
-# Refresh, then run the custom query: offices whose min_size <= 1500 <= max_size
-curl -X POST "http://localhost:9200/offices/_refresh"
-curl -X POST "http://localhost:9200/offices/_search" -H 'Content-Type: application/json' -d'
-{
-  "query": {
-    "office_space_query": {
-      "requested_sqft": 1500,
-      "min_sqft_field": "min_size",
-      "max_sqft_field": "max_size"
-    }
-  }
-}'
-```
-
-### Test Phone Number Analyzer Plugin
+### Office space search plugin
 
 ```bash
-# Create an index with the custom analyzer
-curl -X PUT "http://localhost:9200/contacts" -H 'Content-Type: application/json' -d'
+curl -X PUT "http://localhost:9200/office_properties" -H 'Content-Type: application/json' -d'
 {
-  "settings": {
-    "analysis": {
-      "analyzer": {
-        "phone_analyzer": {
-          "type": "custom",
-          "tokenizer": "phone_tokenizer",
-          "filter": ["phone_normalize"]
-        }
-      }
-    }
-  },
   "mappings": {
     "properties": {
-      "phone": {
-        "type": "text",
-        "analyzer": "phone_analyzer"
-      }
+      "name":      { "type": "text" },
+      "min_sqft":  { "type": "integer" },
+      "max_sqft":  { "type": "integer" },
+      "amenities": { "type": "keyword" }
     }
   }
 }'
 
-# Test the analyzer
-curl -X POST "http://localhost:9200/contacts/_analyze" -H 'Content-Type: application/json' -d'
+curl -X POST "http://localhost:9200/office_properties/_doc/1?refresh=true" -H 'Content-Type: application/json' -d'
+{ "name": "Downtown Office Suite", "min_sqft": 1000, "max_sqft": 5000, "amenities": ["parking"] }'
+
+curl -X POST "http://localhost:9200/office_properties/_doc/2?refresh=true" -H 'Content-Type: application/json' -d'
+{ "name": "Suburban Office Complex", "min_sqft": 2000, "max_sqft": 10000, "amenities": ["gym"] }'
+
+# Both listings fit 4000 sqft
+curl -X POST "http://localhost:9200/office_properties/_search" -H 'Content-Type: application/json' -d'
 {
-  "analyzer": "phone_analyzer",
-  "text": "Contact me at (555) 123-4567 or 555.987.6543"
+  "query": {
+    "office_space_query": { "requested_sqft": 4000, "min_sqft_field": "min_sqft", "max_sqft_field": "max_sqft" }
+  }
+}'
+
+# Only the suburban listing fits 4000 sqft and has a gym
+curl -X POST "http://localhost:9200/office_properties/_search" -H 'Content-Type: application/json' -d'
+{
+  "query": {
+    "office_space_with_amenities_query": {
+      "requested_sqft": 4000, "min_sqft_field": "min_sqft", "max_sqft_field": "max_sqft",
+      "amenities_field": "amenities", "required_amenities": ["gym"]
+    }
+  }
 }'
 ```
 
-## Managing Services
+See the [office plugin README](office-space-search-plugin/README.md#query-parameters) for all query parameters.
+
+### Phone number analyzer plugin
+
+`phone_analyzer` is an analyzer type the plugin registers, so a mapping can use it by name:
 
 ```bash
-# View logs
-docker compose logs -f opensearch
-docker compose logs -f opensearch-dashboards
+curl -X PUT "http://localhost:9200/contacts" -H 'Content-Type: application/json' -d'
+{
+  "mappings": {
+    "properties": {
+      "name":  { "type": "text" },
+      "phone": { "type": "text", "analyzer": "phone_analyzer" }
+    }
+  }
+}'
 
-# Stop services
-docker compose down
+curl -X POST "http://localhost:9200/contacts/_doc/1?refresh=true" -H 'Content-Type: application/json' -d'
+{ "name": "John Doe", "phone": "(555) 123-4567" }'
 
-# Stop and remove volumes (clean slate)
-docker compose down -v
+# A different format finds the same number
+curl -X POST "http://localhost:9200/contacts/_search" -H 'Content-Type: application/json' -d'
+{ "query": { "match": { "phone": "555.123.4567" } } }'
 
-# Restart services
+# Show the tokens
+curl -X POST "http://localhost:9200/contacts/_analyze" -H 'Content-Type: application/json' -d'
+{ "field": "phone", "text": "Contact me at (555) 123-4567 or 555.987.6543" }'
+```
+
+The [phone plugin README](phone-number-analyzer-plugin/README.md#usage) shows how to find numbers in free text and how to build your own analyzer from `phone_tokenizer` and `phone_normalize`.
+
+## Manage the stack
+
+```bash
+docker compose logs -f                 # all logs
+docker compose logs -f opensearch      # OpenSearch only
 docker compose restart
+docker compose down                    # stop, keep the data volume
+docker compose down -v                 # stop and delete the data volume
+```
+
+## Rebuild after changing plugin code
+
+```bash
+./start-opensearch.sh
+```
+
+The script rebuilds both plugins and builds the image with `--no-cache`. If a plugin's index settings changed, delete the old indexes or run `docker compose down -v` first.
+
+For a clean rebuild that also removes the image:
+
+```bash
+docker compose down -v
+docker rmi custom-plugins-opensearch
+./start-opensearch.sh
 ```
 
 ## Troubleshooting
 
-### Plugins Not Loading
-
-If plugins aren't showing up:
-
-1. Ensure JAR files are built:
-   ```bash
-   ls -la office-space-search-plugin/target/*.zip
-   ls -la phone-number-analyzer-plugin/build/distributions/*.zip
-   ```
-
-2. Check plugin descriptor files exist:
-   ```bash
-   cat office-space-search-plugin/src/main/resources/plugin-descriptor.properties
-   cat phone-number-analyzer-plugin/src/main/resources/plugin-descriptor.properties
-   ```
-
-3. View OpenSearch logs for plugin loading errors:
-   ```bash
-   docker compose logs opensearch | grep -i plugin
-   ```
-
-### OpenSearch Won't Start
-
-1. Check if port 9200 is already in use:
-   ```bash
-   lsof -i :9200
-   ```
-
-2. Increase Docker memory allocation (OpenSearch needs at least 2GB)
-
-3. Check container logs:
-   ```bash
-   docker compose logs opensearch
-   ```
-
-### Rebuilding Plugins
-
-If you make changes to the plugin code:
+**Plugins missing from `_cat/plugins`.** Check that both ZIP files exist, then look for plugin errors in the logs:
 
 ```bash
-# Rebuild the plugin
-cd office-space-search-plugin  # or phone-number-analyzer-plugin
-./compile.sh
-cd ..
-
-# Rebuild the Docker image with the updated plugin
-docker compose build --no-cache
-
-# Restart OpenSearch with the new image
-docker compose up -d
+ls office-space-search-plugin/target/*.zip phone-number-analyzer-plugin/build/distributions/*.zip
+docker compose logs opensearch | grep -i plugin
 ```
 
-## Configuration
+**OpenSearch doesn't start.** Check that ports 9200, 9600 and 5601 are free (`lsof -i :9200`), give Docker at least 2 GB of memory, and read `docker compose logs opensearch`.
 
-### Security Disabled
+**Heap size.** The stack uses a 512 MB heap. To change it, edit `OPENSEARCH_JAVA_OPTS` in `docker-compose.yml`, for example `-Xms1g -Xmx1g`.
 
-For simplicity, this setup runs with security disabled (`DISABLE_SECURITY_PLUGIN=true`).
+## Security
 
-To enable security, modify `docker-compose.yml`:
+This stack turns off the OpenSearch Security plugin (`DISABLE_SECURITY_PLUGIN=true`) and publishes its ports on `127.0.0.1` only. Use it only on your own machine, and don't change the ports to listen on other interfaces.
+
+To turn security on, edit `docker-compose.yml`:
+
 - Remove `DISABLE_SECURITY_PLUGIN` and `DISABLE_SECURITY_DASHBOARDS_PLUGIN`
 - Remove `DISABLE_INSTALL_DEMO_CONFIG` so the demo security configuration is installed
-- Set `OPENSEARCH_INITIAL_ADMIN_PASSWORD` to a strong password (required since OpenSearch 2.12; `admin`/`admin` no longer works)
-- Use `https://localhost:9200` with user `admin` and that password
+- Set `OPENSEARCH_INITIAL_ADMIN_PASSWORD` to a strong password. It's required since OpenSearch 2.12, and `admin`/`admin` no longer works.
+- Call `https://localhost:9200` with user `admin` and that password
 
-### Memory Settings
+## Files
 
-The default configuration uses 512MB heap. To increase:
-
-```yaml
-environment:
-  - "OPENSEARCH_JAVA_OPTS=-Xms1g -Xmx1g"
-```
-
-## Architecture
-
-The Docker setup:
-- Builds a custom OpenSearch 3.9.0 image using `Dockerfile.opensearch`
-- Installs plugins during image build using the official `opensearch-plugin install` command
-- Plugin ZIP files are copied from the build directories into the image
-- Runs OpenSearch 3.9.0 as a single-node cluster
-- Runs OpenSearch Dashboards 3.9.0
-- Uses a persistent volume for data
-- Disables security for easier local development
-- Includes health checks for proper startup sequencing
-
-### Files
-
-- `docker-compose.yml` - Defines the OpenSearch and Dashboards services
-- `Dockerfile.opensearch` - Custom Dockerfile that installs the plugins
-- `.dockerignore` - Excludes unnecessary files from the Docker build context
-- `start-opensearch.sh` - Automated script to build and start everything
+- `docker-compose.yml`: the OpenSearch and Dashboards services
+- `Dockerfile.opensearch`: installs both plugin ZIPs into the OpenSearch 3.9.0 image
+- `.dockerignore`: keeps the build context to the plugin ZIPs
+- `start-opensearch.sh`: builds the plugins and starts the stack

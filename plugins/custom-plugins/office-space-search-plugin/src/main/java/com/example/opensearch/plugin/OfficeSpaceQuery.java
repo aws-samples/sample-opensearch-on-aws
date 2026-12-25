@@ -84,8 +84,8 @@ public class OfficeSpaceQuery extends AbstractQueryBuilder<OfficeSpaceQuery> {
         if (minType == null || maxType == null) {
             return new MatchNoDocsQuery("[" + NAME + "] field [" + (minType == null ? minSqftField : maxSqftField) + "] is not mapped");
         }
-        requireNumeric(context, minType);
-        requireNumeric(context, maxType);
+        requireNumeric(NAME, context, minType);
+        requireNumeric(NAME, context, maxType);
 
         // Let the field type build the range query. This works for integer, long, short, etc.,
         // and uses points plus doc values when both are available.
@@ -99,11 +99,12 @@ public class OfficeSpaceQuery extends AbstractQueryBuilder<OfficeSpaceQuery> {
             .build();
     }
 
-    private static void requireNumeric(QueryShardContext context, MappedFieldType fieldType) {
+    // Shared with OfficeSpaceWithAmenitiesQuery. A keyword or text field would otherwise get a string range query.
+    static void requireNumeric(String queryName, QueryShardContext context, MappedFieldType fieldType) {
         if (fieldType instanceof NumberFieldMapper.NumberFieldType == false) {
             throw new QueryShardException(
                 context,
-                "[" + NAME + "] field [" + fieldType.name() + "] must be numeric but is of type [" + fieldType.typeName() + "]"
+                "[" + queryName + "] field [" + fieldType.name() + "] must be numeric but is of type [" + fieldType.typeName() + "]"
             );
         }
     }

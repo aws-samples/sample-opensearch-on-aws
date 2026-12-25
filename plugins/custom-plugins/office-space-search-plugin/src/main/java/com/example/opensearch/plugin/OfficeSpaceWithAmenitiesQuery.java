@@ -21,6 +21,18 @@ import java.util.Objects;
 /**
  * Like office_space_query, plus a list of amenities that must all match (or, with
  * all_amenities_required=false, at least one).
+ *
+ * Example:
+ * <pre>
+ * { "query": { "office_space_with_amenities_query": {
+ *     "requested_sqft": 4000, "min_sqft_field": "min_sqft", "max_sqft_field": "max_sqft",
+ *     "amenities_field": "amenities", "required_amenities": ["parking", "gym"],
+ *     "all_amenities_required": true } } }
+ * </pre>
+ *
+ * Validation matches office_space_query: requested_sqft is required and non-negative, the field names
+ * can't be empty, and the min/max fields must be numeric. required_amenities needs amenities_field,
+ * so the query never silently matches more than the caller asked for.
  */
 public class OfficeSpaceWithAmenitiesQuery extends AbstractQueryBuilder<OfficeSpaceWithAmenitiesQuery> {
     public static final String NAME = "office_space_with_amenities_query";
@@ -33,8 +45,14 @@ public class OfficeSpaceWithAmenitiesQuery extends AbstractQueryBuilder<OfficeSp
     private boolean allAmenitiesRequired = true;
 
     public OfficeSpaceWithAmenitiesQuery(int requestedSqft, String minSqftField, String maxSqftField) {
-        if (minSqftField == null || maxSqftField == null) {
-            throw new IllegalArgumentException("[" + NAME + "] requires [min_sqft_field] and [max_sqft_field]");
+        if (requestedSqft < 0) {
+            throw new IllegalArgumentException("[" + NAME + "] requires a non-negative [requested_sqft]");
+        }
+        if (minSqftField == null || minSqftField.isEmpty()) {
+            throw new IllegalArgumentException("[" + NAME + "] requires [min_sqft_field]");
+        }
+        if (maxSqftField == null || maxSqftField.isEmpty()) {
+            throw new IllegalArgumentException("[" + NAME + "] requires [max_sqft_field]");
         }
         this.requestedSqft = requestedSqft;
         this.minSqftField = minSqftField;
@@ -63,6 +81,9 @@ public class OfficeSpaceWithAmenitiesQuery extends AbstractQueryBuilder<OfficeSp
 
     // Fluent API methods
     public OfficeSpaceWithAmenitiesQuery amenities(String amenitiesField, List<String> amenities) {
+        if (amenitiesField == null || amenitiesField.isEmpty()) {
+            throw new IllegalArgumentException("[" + NAME + "] [required_amenities] requires [amenities_field]");
+        }
         this.amenitiesField = amenitiesField;
         this.requiredAmenities = new ArrayList<>(amenities);
         return this;
@@ -77,9 +98,12 @@ public class OfficeSpaceWithAmenitiesQuery extends AbstractQueryBuilder<OfficeSp
     protected Query doToQuery(QueryShardContext context) throws IOException {
         MappedFieldType minType = context.fieldMapper(minSqftField);
         MappedFieldType maxType = context.fieldMapper(maxSqftField);
+        // Same behavior as the built-in range query: an unmapped field matches nothing
         if (minType == null || maxType == null) {
-            return new MatchNoDocsQuery("square footage field is not mapped");
+            return new MatchNoDocsQuery("[" + NAME + "] field [" + (minType == null ? minSqftField : maxSqftField) + "] is not mapped");
         }
+        OfficeSpaceQuery.requireNumeric(NAME, context, minType);
+        OfficeSpaceQuery.requireNumeric(NAME, context, maxType);
 
         BooleanQuery.Builder boolQuery = new BooleanQuery.Builder();
         boolQuery.add(minType.rangeQuery(null, requestedSqft, true, true, null, null, null, context), BooleanClause.Occur.MUST);
@@ -88,7 +112,7 @@ public class OfficeSpaceWithAmenitiesQuery extends AbstractQueryBuilder<OfficeSp
         if (amenitiesField != null && requiredAmenities.isEmpty() == false) {
             MappedFieldType amenitiesType = context.fieldMapper(amenitiesField);
             if (amenitiesType == null) {
-                return new MatchNoDocsQuery("amenities field is not mapped");
+                return new MatchNoDocsQuery("[" + NAME + "] field [" + amenitiesField + "] is not mapped");
             }
             BooleanQuery.Builder amenitiesQuery = new BooleanQuery.Builder();
             BooleanClause.Occur occur = allAmenitiesRequired ? BooleanClause.Occur.MUST : BooleanClause.Occur.SHOULD;
@@ -123,7 +147,7 @@ public class OfficeSpaceWithAmenitiesQuery extends AbstractQueryBuilder<OfficeSp
     }
 
     public static OfficeSpaceWithAmenitiesQuery fromXContent(XContentParser parser) throws IOException {
-        int requestedSqft = 0;
+        Integer requestedSqft = null;
         String minSqftField = null;
         String maxSqftField = null;
         String amenitiesField = null;
@@ -158,6 +182,14 @@ public class OfficeSpaceWithAmenitiesQuery extends AbstractQueryBuilder<OfficeSp
             } else {
                 throw new ParsingException(parser.getTokenLocation(), "[" + NAME + "] unexpected token [" + token + "]");
             }
+        }
+
+        if (requestedSqft == null) {
+            throw new ParsingException(parser.getTokenLocation(), "[" + NAME + "] requires [requested_sqft]");
+        }
+        // Without a field to match them against, the amenities would be dropped and the query would match more
+        if (requiredAmenities.isEmpty() == false && amenitiesField == null) {
+            throw new ParsingException(parser.getTokenLocation(), "[" + NAME + "] [required_amenities] requires [amenities_field]");
         }
 
         OfficeSpaceWithAmenitiesQuery query = new OfficeSpaceWithAmenitiesQuery(requestedSqft, minSqftField, maxSqftField);

@@ -6,7 +6,7 @@ import org.apache.lucene.analysis.DelegatingAnalyzerWrapper;
 import java.util.Map;
 
 /**
- * Example from Part 3: picks an analyzer from the field name suffix ("title.en", "title.fr").
+ * Example analyzer wrapper: picks an analyzer from the field name suffix ("title.en", "title.fr").
  */
 public final class MultiLanguageAnalyzer extends DelegatingAnalyzerWrapper {
     private final Map<String, Analyzer> languageAnalyzers;

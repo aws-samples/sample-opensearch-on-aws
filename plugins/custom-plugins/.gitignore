@@ -6,3 +6,6 @@ build/
 # IDE
 .idea/
 *.iml
+
+# Python virtual environment created by test-with-docker.sh
+.venv/

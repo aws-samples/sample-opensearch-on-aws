@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Example token filter from Part 3: lowercases terms and adds synonyms for "quick".
+ * Example token filter: lowercases terms and adds synonyms for "quick".
  * Not registered by the plugin.
  */
 public final class CustomTokenFilter extends TokenFilter {

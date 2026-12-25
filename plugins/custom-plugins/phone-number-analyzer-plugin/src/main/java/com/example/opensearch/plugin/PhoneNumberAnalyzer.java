@@ -5,20 +5,15 @@ import org.apache.lucene.analysis.TokenStream;
 import org.apache.lucene.analysis.Tokenizer;
 
 /**
- * Custom analyzer that combines phone number tokenization and normalization.
+ * Analyzer that extracts phone numbers from text with {@link PhoneNumberTokenizer} and normalizes
+ * them to 10 digits with {@link PhoneNumberNormalizationFilter}.
  */
 public class PhoneNumberAnalyzer extends Analyzer {
-    
-    private final boolean generateMultipleFormats;
-    
-    public PhoneNumberAnalyzer(boolean generateMultipleFormats) {
-        this.generateMultipleFormats = generateMultipleFormats;
-    }
-    
+
     @Override
     protected TokenStreamComponents createComponents(String fieldName) {
         Tokenizer tokenizer = new PhoneNumberTokenizer();
-        TokenStream filter = new PhoneNumberNormalizationFilter(tokenizer, generateMultipleFormats);
+        TokenStream filter = new PhoneNumberNormalizationFilter(tokenizer);
         return new TokenStreamComponents(tokenizer, filter);
     }
 }

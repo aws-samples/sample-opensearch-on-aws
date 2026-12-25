@@ -9,7 +9,7 @@ import org.apache.lucene.analysis.tokenattributes.TypeAttribute;
 import java.io.IOException;
 
 /**
- * Example tokenizer from Part 3: splits text on whitespace. Not registered by the plugin.
+ * Example tokenizer: splits text on whitespace. Not registered by the plugin.
  */
 public final class CustomTokenizer extends Tokenizer {
     // Token attributes are the properties associated with each token

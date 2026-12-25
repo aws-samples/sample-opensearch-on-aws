@@ -9,11 +9,10 @@ version = '1.0.0'
 
 def opensearchVersion = '3.9.0'
 
-java {
-    toolchain {
-        // OpenSearch 3.x requires Java 21
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+// OpenSearch 3.x plugins target Java 21. Compiling with --release 21 works on any JDK the
+// Gradle wrapper runs on (21 to 25), like maven.compiler.release in the Maven build.
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
 }
 
 repositories {
@@ -35,7 +34,7 @@ test {
     useJUnit()
     testLogging {
         events "passed", "failed", "skipped"
-        exceptionFormat "full"
+        exceptionFormat = 'full'
     }
     timeout = Duration.ofMinutes(5)
     jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED',
