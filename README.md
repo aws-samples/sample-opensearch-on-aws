@@ -19,6 +19,7 @@ This repository provides sample code and reference architectures for building pr
 | [operations/cloudwatch-alarms](operations/cloudwatch-alarms/) | Deploy AWS-recommended CloudWatch alarms for an Amazon OpenSearch Service domain in minutes. Includes a CloudFormation template (23 alarms + SNS topic) and an interactive deployment script that auto-detects your domain configuration. |
 | [observability/opentelemetry-optimized-engine](observability/opentelemetry-optimized-engine/) | Run OpenTelemetry traces and logs on an Amazon OpenSearch Service domain with the Optimized engine: index templates for columnar storage, an OpenSearch Ingestion pipeline for spans and Agent Traces, PPL queries over raw spans, and a storage comparison against a General Purpose domain fed with the same data. |
 | [observability/agentic-observability-serverless](observability/agentic-observability-serverless/) | End-to-end sample for observing and evaluating an AI shopping assistant with Amazon OpenSearch Serverless: OpenTelemetry Demo traces and logs through OpenSearch Ingestion into a time series collection, OpenSearch UI dashboards for business health, AI cost and AI quality, and an online evaluation job that scores each conversation against what the assistant's tools returned. Includes deployment and cleanup scripts. |
+| [plugins/custom-plugins](plugins/custom-plugins/) | Build, test and deploy custom OpenSearch plugins on Amazon OpenSearch Service (OpenSearch 3.9). Includes a search plugin that adds a custom query, an analysis plugin that normalizes phone numbers, tests against an in-process cluster, and a local Docker setup. |
 
 _More samples coming soon — vector search patterns, search relevance tuning, and operational tooling._
 
@@ -59,6 +60,11 @@ sample-opensearch-on-aws/
 │       ├── README.md
 │       ├── THREAT_MODEL.md
 │       └── ...
+├── plugins/
+│   └── custom-plugins/       # Custom search and analysis plugins (OpenSearch 3.9)
+│       ├── README.md
+│       ├── office-space-search-plugin/
+│       └── phone-number-analyzer-plugin/
 └── tools/
     └── index-compare/        # Index comparison tool
         ├── README.md

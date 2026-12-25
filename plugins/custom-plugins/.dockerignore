@@ -1,0 +1,26 @@
+# Git
+.git
+.gitignore
+
+# IDE
+.idea
+*.iml
+.vscode
+.DS_Store
+
+# Build artifacts (except the plugin ZIPs we need)
+**/target/*
+!**/target/*.zip
+**/build/*
+!**/build/distributions/*.zip
+
+# Docs
+*.md
+*.pdf
+CLAUDE.md
+README.md
+DOCKER_SETUP.md
+
+# Temp files
+tmp/
+docs/

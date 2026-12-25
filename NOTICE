@@ -7,3 +7,6 @@ See observability/opentelemetry-optimized-engine/NOTICE.
 observability/agentic-observability-serverless/demo-app/patches/ contains modified files from the OpenTelemetry Demo
 (https://github.com/open-telemetry/opentelemetry-demo), Copyright The OpenTelemetry Authors, Apache License 2.0.
 See observability/agentic-observability-serverless/demo-app/NOTICE.
+plugins/custom-plugins/phone-number-analyzer-plugin/ contains the Gradle 9.2.0 wrapper
+(https://github.com/gradle/gradle), Copyright the original authors, Apache License 2.0.
+See plugins/custom-plugins/phone-number-analyzer-plugin/NOTICE.

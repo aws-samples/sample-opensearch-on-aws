@@ -1,0 +1,6 @@
+# For plugin-demo.py. Exact versions, including requests' dependencies, so every install gets the same code from PyPI.
+requests==2.34.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
+idna==3.22
+urllib3==2.8.1

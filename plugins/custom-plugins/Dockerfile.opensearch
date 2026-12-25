@@ -1,0 +1,14 @@
+FROM opensearchproject/opensearch:3.9.0
+
+# Copy plugin ZIP files to a temporary location. The image runs as the opensearch user,
+# so give it ownership, or the rm below fails.
+COPY --chown=opensearch:opensearch office-space-search-plugin/target/office-space-search-plugin-1.0.0.zip /tmp/office-space-search-plugin.zip
+COPY --chown=opensearch:opensearch phone-number-analyzer-plugin/build/distributions/phone-number-analyzer-plugin-1.0.0.zip /tmp/phone-number-analyzer-plugin.zip
+
+# Install plugins using the official opensearch-plugin tool. If either install fails, the image build fails.
+RUN /usr/share/opensearch/bin/opensearch-plugin install --batch file:///tmp/office-space-search-plugin.zip && \
+    /usr/share/opensearch/bin/opensearch-plugin install --batch file:///tmp/phone-number-analyzer-plugin.zip && \
+    rm -f /tmp/office-space-search-plugin.zip /tmp/phone-number-analyzer-plugin.zip
+
+# List installed plugins for verification
+RUN /usr/share/opensearch/bin/opensearch-plugin list
