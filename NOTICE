@@ -1,2 +1,6 @@
 Amazon OpenSearch Samples
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+
+**plugins/custom-plugins/phone-number-analyzer-plugin**
+The Gradle wrapper (gradlew, gradle/wrapper/gradle-wrapper.jar) is from Gradle, licensed under the Apache License, Version 2.0.
+https://gradle.org

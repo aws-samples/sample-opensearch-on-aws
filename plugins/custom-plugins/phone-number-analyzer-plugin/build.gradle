@@ -1,0 +1,60 @@
+import java.time.Duration
+
+plugins {
+    id 'java'
+}
+
+group = 'com.example.opensearch.plugin'
+version = '1.0.0'
+
+def opensearchVersion = '3.9.0'
+
+java {
+    toolchain {
+        // OpenSearch 3.x requires Java 21
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Provided by the OpenSearch node at runtime, so it is not packaged in the plugin ZIP
+    compileOnly "org.opensearch:opensearch:${opensearchVersion}"
+
+    // Brings matching JUnit, Hamcrest and Lucene test jars. Do not add separate junit/hamcrest
+    // versions: duplicate classes fail the jar hell check.
+    testImplementation "org.opensearch.test:framework:${opensearchVersion}"
+    // OpenSearch declares log4j-core as optional, so the test framework's runtime copy must be added explicitly
+    testRuntimeOnly "org.apache.logging.log4j:log4j-core:2.25.5"
+}
+
+test {
+    useJUnit()
+    testLogging {
+        events "passed", "failed", "skipped"
+        exceptionFormat "full"
+    }
+    timeout = Duration.ofMinutes(5)
+    jvmArgs '--add-opens', 'java.base/java.lang=ALL-UNNAMED',
+            '--add-opens', 'java.base/java.util=ALL-UNNAMED',
+            '--add-opens', 'java.base/java.io=ALL-UNNAMED'
+    // The test framework enforces its security policy through the OpenSearch Java agent, which only
+    // OpenSearch's own Gradle build attaches. Turn it off for a standalone plugin build, or tests fail
+    // with NoClassDefFoundError: org/opensearch/javaagent/bootstrap/AgentPolicy.
+    systemProperty 'tests.security.manager', 'false'
+}
+
+// Plugin ZIP: JAR and descriptor at the root of the archive
+tasks.register('pluginZip', Zip) {
+    archiveBaseName = 'phone-number-analyzer-plugin'
+    archiveVersion = version
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from jar
+    from configurations.runtimeClasspath
+    from 'src/main/resources/plugin-descriptor.properties'
+}
+
+tasks.named('build') { dependsOn 'pluginZip' }

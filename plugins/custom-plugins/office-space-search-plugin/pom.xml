@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.example.opensearch.plugin</groupId>
+    <artifactId>office-space-search-plugin</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+
+    <name>Office Space Search Plugin</name>
+    <description>A custom search plugin for office space rental queries</description>
+
+    <properties>
+        <!-- OpenSearch 3.x requires Java 21 and ships Lucene 10.5.1 (pulled in transitively) -->
+        <maven.compiler.release>21</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <opensearch.version>3.9.0</opensearch.version>
+    </properties>
+
+    <dependencies>
+        <!-- Provided by the OpenSearch node at runtime, so it is not packaged in the plugin ZIP -->
+        <dependency>
+            <groupId>org.opensearch</groupId>
+            <artifactId>opensearch</artifactId>
+            <version>${opensearch.version}</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <!-- Brings matching JUnit, Hamcrest, Lucene test framework and randomized testing.
+             Do not add separate junit/hamcrest versions: duplicate classes fail the jar hell check. -->
+        <dependency>
+            <groupId>org.opensearch.test</groupId>
+            <artifactId>framework</artifactId>
+            <version>${opensearch.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- OpenSearch declares log4j-core as optional, so it is not inherited.
+             The test framework needs it at runtime (NoClassDefFoundError: org/apache/logging/log4j/core/Appender). -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <version>2.25.5</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <release>21</release>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+                <configuration>
+                    <argLine>
+                        --add-opens java.base/java.lang=ALL-UNNAMED
+                        --add-opens java.base/java.util=ALL-UNNAMED
+                        --add-opens java.base/java.io=ALL-UNNAMED
+                    </argLine>
+                    <systemPropertyVariables>
+                        <!-- The test framework enforces its security policy through the OpenSearch Java agent,
+                             which OpenSearch's own Gradle build attaches with -javaagent. Turn it off for a
+                             standalone plugin build, or tests fail with NoClassDefFoundError: AgentPolicy. -->
+                        <tests.security.manager>false</tests.security.manager>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+
+            <!-- Builds target/office-space-search-plugin-1.0.0.zip with the JAR and descriptor at the ZIP root -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-assembly-plugin</artifactId>
+                <version>3.7.1</version>
+                <configuration>
+                    <descriptors>
+                        <descriptor>src/assembly/plugin.xml</descriptor>
+                    </descriptors>
+                    <finalName>office-space-search-plugin-${project.version}</finalName>
+                    <appendAssemblyId>false</appendAssemblyId>
+                </configuration>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>single</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
