@@ -1,6 +1,12 @@
 Amazon OpenSearch Samples
 Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
 
-**plugins/custom-plugins/phone-number-analyzer-plugin**
-The Gradle wrapper (gradlew, gradle/wrapper/gradle-wrapper.jar) is from Gradle, licensed under the Apache License, Version 2.0.
-https://gradle.org
+observability/opentelemetry-optimized-engine/demo/patches/agent/llm.py is a modified file from the OpenTelemetry Demo
+(https://github.com/open-telemetry/opentelemetry-demo), Copyright The OpenTelemetry Authors, Apache License 2.0.
+See observability/opentelemetry-optimized-engine/NOTICE.
+observability/agentic-observability-serverless/demo-app/patches/ contains modified files from the OpenTelemetry Demo
+(https://github.com/open-telemetry/opentelemetry-demo), Copyright The OpenTelemetry Authors, Apache License 2.0.
+See observability/agentic-observability-serverless/demo-app/NOTICE.
+plugins/custom-plugins/phone-number-analyzer-plugin/ contains the Gradle 9.2.0 wrapper
+(https://github.com/gradle/gradle), Copyright the original authors, Apache License 2.0.
+See plugins/custom-plugins/phone-number-analyzer-plugin/NOTICE.

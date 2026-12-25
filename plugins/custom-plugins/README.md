@@ -76,7 +76,7 @@ See [THREAT_MODEL.md](THREAT_MODEL.md) for the threat model.
 
 ## Third-party files
 
-`phone-number-analyzer-plugin/gradlew` and `gradle/wrapper/gradle-wrapper.jar` are the Gradle wrapper, distributed by Gradle under the Apache License 2.0. The wrapper checks the Gradle distribution it downloads against `distributionSha256Sum` in `gradle-wrapper.properties`.
+`phone-number-analyzer-plugin/gradlew`, `gradlew.bat` and `gradle/wrapper/gradle-wrapper.jar` are the Gradle wrapper, distributed by Gradle under the Apache License 2.0. See [phone-number-analyzer-plugin/NOTICE](phone-number-analyzer-plugin/NOTICE), and [THIRD-PARTY-LICENSES](THIRD-PARTY-LICENSES) for the license text and the software the builds and scripts download. The wrapper checks the Gradle distribution it downloads against `distributionSha256Sum` in `gradle-wrapper.properties`.
 
 ## Tested with
 

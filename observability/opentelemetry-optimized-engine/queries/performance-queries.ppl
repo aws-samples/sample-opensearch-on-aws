@@ -1,0 +1,131 @@
+-- PPL queries from the query-speed comparison between an Optimized and a General Purpose domain (OpenSearch 3.9).
+-- Replace <start> and <end> with a time window, for example '2026-11-27 08:30:00' and '2026-11-28 00:00:00',
+-- <start15> and <end15> with a 15-minute window, and <trace-id> with a traceId from your data.
+-- The comparison ran them on one daily index on each domain (otel-v2-apm-span-2026.11.27, logs-otel-v1-2026.11.27).
+-- Method: each query ran once to warm up, then nine times with the request cache cleared before each run
+-- (POST <index>/_cache/clear?request=true); the result is the median, less the network round trip.
+
+-- Q1. Requests, errors and error rate by service (server spans)
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and kind = 'SPAN_KIND_SERVER'
+| eval error = if(status.code = 2, 1, 0)
+| stats count() as requests, sum(error) as errors by serviceName
+| eval error_pct = round(100.0 * errors / requests, 1)
+| sort - requests
+| head 10
+-- Q2. Slowest operations by p95 latency (server spans)
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and kind = 'SPAN_KIND_SERVER'
+| stats percentile(durationInNanos, 95) as p95 by name
+| eval p95_ms = round(p95 / 1000000.0, 1)
+| fields name, p95_ms
+| sort - p95_ms
+| head 6
+-- Q3. The agent's p95 latency per 5 minutes
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and serviceName = 'agent' and name = 'POST /prompt'
+| stats percentile(durationInNanos, 95) as p95 by span(startTime, 5m) as time
+| eval p95_s = round(p95 / 1000000000.0, 2)
+| fields time, p95_s
+| sort time
+-- Q4. Log lines that mention a word, counted by service
+source=logs-otel-v1-*
+| where time >= '<start>' and time < '<end>' and match(body, 'order')
+| stats count() as log_lines by serviceName
+| sort - log_lines
+-- Q5. Model calls by model: count, average latency, tokens
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and gen_ai.operation.name = 'chat'
+| stats count() as calls, avg(durationInNanos) as avg_ns, sum(gen_ai.usage.input_tokens) as input_tokens, sum(gen_ai.usage.output_tokens) as output_tokens by gen_ai.response.model
+| eval avg_s = round(avg_ns / 1000000000.0, 2)
+| fields gen_ai.response.model, calls, avg_s, input_tokens, output_tokens
+-- Q6. Agent requests by total model time, and how many had one slow model call
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and gen_ai.operation.name = 'chat'
+| stats count() as model_calls, sum(durationInNanos) as model_ns, max(durationInNanos) as slowest_ns by traceId
+| eval request_time = case(model_ns > 6000000000, 'over 6 s', model_ns > 3000000000, '3 to 6 s' else 'under 3 s'), slow_call = if(slowest_ns > 3000000000, 1, 0)
+| stats count() as requests, sum(slow_call) as with_slow_model_call by request_time
+-- Q7. Span count and p95 latency by service and operation (all spans)
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>'
+| stats count() as spans, percentile(durationInNanos, 95) as p95 by serviceName, name
+| sort - spans
+| head 20
+-- L1. Log lines that mention 'error', by service
+source=logs-otel-v1-*
+| where time >= '<start>' and time < '<end>' and match(body, 'error')
+| stats count() as n by serviceName
+| sort - n
+-- L2. The latest 20 checkout log lines that mention 'order'
+source=logs-otel-v1-*
+| where time >= '<start>' and time < '<end>' and serviceName = 'checkout' and match(body, 'order')
+| sort - time
+| head 20
+| fields time, serviceName, severityText, body
+-- L3. Log lines that mention 'payment' and 'charged'
+source=logs-otel-v1-*
+| where time >= '<start>' and time < '<end>' and match(body, 'payment charged')
+| stats count() as n
+-- L4. Log lines per 5 minutes by severity
+source=logs-otel-v1-*
+| where time >= '<start>' and time < '<end>'
+| stats count() as n by span(time, 5m) as t, severityText
+-- L5. Exceptions in logs by service and type
+source=logs-otel-v1-*
+| where time >= '<start>' and time < '<end>' and isnotnull(attributes.exception.type)
+| stats count() as n by serviceName, attributes.exception.type
+| sort - n
+-- L6. Last 15 minutes: log lines that mention 'error', by service
+source=logs-otel-v1-*
+| where time >= '<start15>' and time < '<end15>' and match(body, 'error')
+| stats count() as n by serviceName
+-- T1. All spans of one trace, in order
+source=otel-v2-apm-span-*
+| where traceId = '<trace-id>'
+| sort startTime
+| fields startTime, serviceName, name, durationInNanos
+-- T2. Failed spans by service and operation
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and status.code = 2
+| stats count() as errors by serviceName, name
+| sort - errors
+-- T3. HTTP 5xx spans by service and route
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and like(attributes.http.status_code, '5%')
+| stats count() as n by serviceName, name
+| sort - n
+-- T4. The 20 slowest spans over 1 second
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and durationInNanos > 1000000000
+| sort - durationInNanos
+| head 20
+| fields traceId, serviceName, name, durationInNanos
+-- T5. Requests per minute by service (server spans)
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and kind = 'SPAN_KIND_SERVER'
+| stats count() as n by span(startTime, 1m) as t, serviceName
+-- T6. Frontend p50, p95 and p99 latency by route
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and serviceName = 'frontend' and kind = 'SPAN_KIND_SERVER'
+| stats percentile(durationInNanos, 50) as p50, percentile(durationInNanos, 95) as p95, percentile(durationInNanos, 99) as p99 by name
+-- T7. Last 15 minutes: requests and errors by service
+source=otel-v2-apm-span-*
+| where startTime >= '<start15>' and startTime < '<end15>' and kind = 'SPAN_KIND_SERVER'
+| eval e = if(status.code = 2, 1, 0)
+| stats count() as n, sum(e) as errors by serviceName
+| sort - n
+-- A1. Model input and output tokens per 10 minutes by model
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and gen_ai.operation.name = 'chat'
+| stats sum(gen_ai.usage.input_tokens) as tin, sum(gen_ai.usage.output_tokens) as tout by span(startTime, 10m) as t, gen_ai.response.model
+-- A2. Agent tool calls by tool: count and average time
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and serviceName = 'agent' and like(name, 'execute_tool%')
+| stats count() as calls, avg(durationInNanos) as avg_ns by name
+| sort - calls
+-- A3. The 10 slowest model calls
+source=otel-v2-apm-span-*
+| where startTime >= '<start>' and startTime < '<end>' and gen_ai.operation.name = 'chat'
+| sort - durationInNanos
+| head 10
+| fields traceId, gen_ai.response.model, durationInNanos, gen_ai.usage.input_tokens, gen_ai.usage.output_tokens
